@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>Štajer Vajs</title>
+<meta name="claude:search" content="Štajer Vajs je 3D igra odprtega sveta v slogu iger GTA, postavljena v Slovensko Bistrico. Igralec hodi, krade avte, beži pred policijo, opravlja šestnajst misij in išče zlate buče po pravih ulicah in reliefu mesta z okolico in Lokanjo vasjo, na podlagi letalskega posnetka. Videz: štajerski sončni zahod, hribi, vinogradi, neonski napisi, zelena in oranžna.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&family=Bungee&display=swap">
+<style>
+:root{--oil:#12332a;--oil2:#1d4a3d;--cream:#fff8ea;--pump:#ff7d3c;--gold:#ffc56b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;color-scheme:dark;background:var(--oil);color:var(--cream);font:500 17px/1.4 "Barlow Semi Condensed","Arial Narrow",sans-serif;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+h1,h2,#bt{font-family:Bungee,"Arial Black",sans-serif;font-weight:400;line-height:1;margin:0}
+button{font:700 17px/1 "Barlow Semi Condensed","Arial Narrow",sans-serif;color:var(--cream);background:var(--oil2);border:0;border-radius:6px;min-height:44px;padding:0 18px;cursor:pointer}
+button:hover{background:#28614f}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.go{background:var(--pump);color:#2b1006;font-size:22px;min-height:56px;padding:0 34px}.go:hover{background:#ff9560}
+a{color:var(--gold)}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--oil);font-size:22px;z-index:9}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,4vw,52px);background:linear-gradient(90deg,rgba(18,51,42,.82),rgba(18,51,42,.35) 42%,transparent 62%);overflow:auto}
+#menu h1{font-size:clamp(46px,8.4vw,108px);line-height:.86;text-shadow:0 .05em 0 var(--pump),0 .09em 0 #8d3414}
+#menu p{margin:16px 0 0;max-width:34ch;font-size:20px}
+.pick{display:flex;gap:8px;margin:22px 0 14px;flex-wrap:wrap}
+.pick button[aria-pressed=true]{background:var(--gold);color:#2b1a06}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;max-width:400px;font-size:16px}
+.keys dt{font-weight:700;color:var(--gold)}.keys dd{margin:0}
+.fine{line-height:1.35!important;font-size:14px!important;opacity:.9;margin:14px 0 0!important;max-width:60ch!important}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+#radar{position:absolute;left:20px;bottom:20px;width:196px;height:196px;border-radius:50%;border:4px solid var(--oil);background:var(--oil)}
+#bars{position:absolute;left:20px;bottom:222px;width:196px;height:9px;background:rgba(18,51,42,.8);border-radius:5px;overflow:hidden}
+#hp{height:100%;background:#8fd16a}
+#tr{position:absolute;right:20px;top:16px;text-align:right}
+#money{font:400 30px/1 Bungee,"Arial Black",sans-serif;color:#b8e88c}
+#stars{font-size:28px;line-height:1.1;letter-spacing:2px}#stars i{font-style:normal;color:rgba(255,248,234,.28)}#stars i.on{color:var(--gold)}#stars.dim i.on{color:#8fc4ff}
+#info{font-weight:700;font-size:18px}
+#ob{position:absolute;left:20px;top:16px;max-width:min(560px,46vw);padding:12px 18px;border-radius:8px;background:rgba(18,51,42,.78);font-weight:700;font-size:28px;line-height:1.2;transform-origin:0 0}
+#obj{white-space:pre-line}#timer:empty{display:none}#ob.new{animation:pop .7s ease-out}@keyframes pop{0%{transform:scale(1.06);background:rgba(255,125,60,.92)}100%{transform:none}}
+#timer{font:400 34px/1.1 Bungee,"Arial Black",sans-serif;color:var(--gold)}
+#carbox{position:absolute;right:20px;bottom:20px;text-align:right;width:180px}
+#spd{font:400 54px/1 Bungee,"Arial Black",sans-serif}
+#cw{height:7px;background:rgba(18,51,42,.8);border-radius:4px;overflow:hidden;margin:6px 0}#chp{height:100%;background:var(--pump)}
+#radio{pointer-events:auto;background:none;padding:0;min-height:30px;font-weight:500;text-shadow:inherit}
+#area{position:absolute;right:20px;bottom:142px;font-size:24px;font-weight:700;opacity:0;transition:opacity .4s}
+#prompt,#toast{position:absolute;left:50%;transform:translateX(-50%);opacity:0;transition:opacity .2s;background:rgba(18,51,42,.9);padding:0 16px;border-radius:6px;font-weight:700;text-shadow:none;max-width:86vw}
+#prompt{bottom:158px;min-height:44px}#prompt.on{pointer-events:auto}
+#toast{top:176px;padding:10px 16px}
+#sub{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);width:min(680px,54vw);padding:12px 20px;border-radius:8px;background:rgba(18,51,42,.84);text-align:center;font-size:25px;line-height:1.25;opacity:0}
+#sub b{color:var(--gold)}#sub div{display:flex;align-items:center;justify-content:center;gap:10px}
+#wave{display:flex;align-items:center;gap:3px;height:20px}#wave i{width:4px;height:20px;border-radius:2px;background:var(--pump);transform:scaleY(.2)}#wave.a i{animation:wv .42s ease-in-out infinite alternate}#wave i:nth-child(2){animation-delay:-.3s!important}#wave i:nth-child(3){animation-delay:-.14s!important}#wave i:nth-child(4){animation-delay:-.36s!important}@keyframes wv{to{transform:scaleY(1)}}
+#flash{position:absolute;inset:0;background:#fff;opacity:0}#flash.go1{animation:fl .5s ease-out}@keyframes fl{0%{opacity:.7}100%{opacity:0}}
+#banner{position:absolute;inset:32% 0 auto;text-align:center;padding:24px 16px;opacity:0;transition:opacity .3s;background:linear-gradient(90deg,transparent,rgba(18,51,42,.88) 25% 75%,transparent)}
+#bt{font-size:clamp(34px,6vw,72px);color:var(--gold)}#banner.bad #bt{color:#ff6b4a}#bs{font-size:22px;margin-top:8px}
+.on{opacity:1!important}
+#hurt{position:absolute;inset:0;opacity:0;background:radial-gradient(transparent 45%,rgba(214,50,24,.75))}
+#pads{display:none}
+.sheet{position:fixed;inset:0;background:rgba(18,51,42,.93);padding:clamp(16px,4vw,44px);overflow:auto}
+#pause .in{max-width:900px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px 48px}
+.sheet h2{font-size:clamp(30px,5vw,46px);margin-bottom:18px}
+#mlist{list-style:none;margin:0;padding:0}#mlist li{display:flex;justify-content:space-between;align-items:center;min-height:54px;border-top:1px solid #2f6352;font-size:19px;opacity:.65}#mlist li.next,#mlist li.done{opacity:1}#mlist li.next{color:var(--gold);font-weight:700}#mlist em{font-style:normal;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+#mapo{display:flex;flex-direction:column;gap:12px;padding:14px;overflow:hidden}
+#mapo header{display:flex;justify-content:space-between;align-items:center;gap:12px}#mapo p{margin:0}
+#mw{flex:1;min-height:0;overflow:hidden}#mapc{display:block;border-radius:8px;cursor:crosshair;touch-action:none}.zoom{flex:none}
+.touch #pads{display:block}.touch #pads button{position:absolute;pointer-events:auto;background:rgba(18,51,42,.72);border-radius:50%;width:66px;height:66px;padding:0;font-size:15px;touch-action:none}
+.touch .keys{display:none}.touch #stick{position:absolute;left:26px;bottom:26px;width:116px;height:116px;border-radius:50%;border:3px solid rgba(255,248,234,.4)}.touch #knob{position:absolute;inset:30px;border-radius:50%;background:rgba(255,248,234,.55)}
+.touch #radar{width:124px;height:124px;left:12px;top:12px;bottom:auto}.touch #bars{width:124px;left:12px;top:142px;bottom:auto}.touch #ob{left:146px;top:10px;font-size:19px;padding:8px 12px;max-width:calc(100vw - 272px)}.touch #timer{font-size:26px}.touch #tr{right:12px;top:60px}.touch #money{font-size:21px}.touch #stars{font-size:20px}
+.touch #carbox{right:auto;left:14px;top:160px;bottom:auto;text-align:left;width:120px}.touch #spd{font-size:32px}.touch #sub{bottom:222px;width:92vw;font-size:20px;padding:8px 12px}.touch #prompt{bottom:290px}.touch #area{bottom:345px;font-size:19px}.touch #toast{top:190px}
+@media(max-width:760px){#menu{background:linear-gradient(180deg,rgba(18,51,42,.75),transparent 34%,transparent 50%,rgba(18,51,42,.92) 78%)}#menu p{font-size:17px}.keys{font-size:15px}#ob{font-size:21px}body:not(.touch) #radar{width:150px;height:150px}body:not(.touch) #bars{width:150px;bottom:176px}#carbox{width:130px}#spd{font-size:40px}body:not(.touch) #sub{bottom:190px;width:90vw;font-size:18px}body:not(.touch) #prompt{bottom:250px}}
+@media(max-width:560px){.touch #ob{left:12px;top:238px;max-width:calc(100vw - 24px)}.touch #toast{top:370px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#ob.new,#flash.go1{animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Štajer Vajs, 3D igra"></canvas>
+<div id="load">Zidam Slovensko Bistrico …</div>
+<div id="hud" hidden>
+  <div id="hurt"></div><div id="flash"></div>
+  <div id="ob"><div id="obj"></div><div id="timer"></div></div>
+  <div id="tr"><div id="money"></div><div id="stars" role="img"></div><div id="info"><span id="weap"></span> · <span id="time"></span></div></div>
+  <div id="bars"><div id="hp"></div></div>
+  <canvas id="radar" width="260" height="260" aria-label="Radar"></canvas>
+  <div id="carbox" hidden><span id="spd">0</span> km/h<div id="cw"><div id="chp"></div></div><button id="radio"></button></div>
+  <div id="area"></div>
+  <button id="prompt"></button>
+  <div id="toast" role="status"></div>
+  <div id="sub"><div><span id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b id="who"></b></div><span id="line"></span></div>
+  <div id="banner"><div id="bt"></div><div id="bs"></div></div>
+  <div id="pads">
+    <div id="stick"><div id="knob"></div></div>
+    <button id="bCar" style="right:16px;bottom:100px">Avto</button>
+    <button id="bHit" style="right:92px;bottom:62px">Udari</button>
+    <button id="bHand" style="right:16px;bottom:22px">Skok</button>
+    <button id="bSwap" style="right:92px;bottom:140px">Orožje</button>
+    <button id="bMap" style="right:62px;top:10px;width:46px;height:46px">Karta</button>
+    <button id="bPause" style="right:10px;top:10px;width:46px;height:46px">II</button>
+  </div>
+</div>
+<main id="menu" hidden>
+  <div>
+    <h1>Štajer<br>Vajs</h1>
+    <p>Odprti svet na pravih ulicah Slovenske Bistrice in okolice. Kradi avte, beži policiji, brani bučno olje.</p>
+  </div>
+  <div>
+    <div class="pick" role="group" aria-label="Izberi lik"><button data-hero="janez" aria-pressed="false">Janez</button><button data-hero="lojzka" aria-pressed="false">Lojzka</button></div>
+    <button class="go" id="play">Začni igro</button>
+    <dl class="keys" style="margin-top:20px"><dt>W A S D</dt><dd>hoja in vožnja, Shift za tek</dd><dt>F</dt><dd>v avto in iz njega</dd><dt>Klik ali X</dt><dd>udarec, strel ali hupa</dd><dt>Q</dt><dd>klobasa ali bučomet</dd><dt>Preslednica</dt><dd>skok, ročna zavora</dd><dt>M, P</dt><dd>zemljevid, premor</dd></dl>
+    <p class="fine">Neuradna parodija; osebe in podjetja v igri so izmišljeni. Podatki zemljevida © avtorji <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, ODbL. Letalski posnetek © GURS (DOF 2023). Višine: lidar ARSO, Terrain Tiles, EU-DEM in SRTM.</p>
+  </div>
+</main>
+<section id="pause" class="sheet" hidden><div class="in">
+  <div><h2>Premor</h2><div class="row"><button class="go" id="resume">Nadaljuj</button><button id="openmap">Zemljevid</button><button id="mission0">Opusti misijo</button></div>
+    <dl class="keys"><dt>W A S D</dt><dd>hoja in vožnja</dd><dt>Miška</dt><dd>pogled</dd><dt>Shift</dt><dd>tek</dd><dt>F</dt><dd>v avto in iz njega</dd><dt>E</dt><dd>nakup v trgovini</dd><dt>Klik ali X</dt><dd>udarec, strel ali hupa</dd><dt>Q</dt><dd>menjava orožja</dd><dt>Preslednica</dt><dd>skok, ročna zavora</dd><dt>R</dt><dd>radijska postaja</dd><dt>C</dt><dd>menjava lika (peš)</dd><dt>M</dt><dd>zemljevid</dd></dl></div>
+  <div><h2>Misije</h2><ul id="mlist"></ul><p id="stat"></p><p class="fine">Na radarju: M misija, L lakirnica, B bučarna, Z burek. Napredek se shrani v tem brskalniku. Podatki zemljevida © avtorji <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, ODbL. Letalski posnetek © GURS (DOF 2023). Višine: lidar ARSO, Terrain Tiles, EU-DEM in SRTM.</p></div>
+</div></section>
+<section id="mapo" class="sheet" hidden><header><p>Klikni cesto za cilj, vleci za premik. Zemljevid © avtorji <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p><span class="zoom"><button id="zout" aria-label="Pomanjšaj">−</button> <button id="zin" aria-label="Povečaj">+</button> <button id="closemap">Zapri</button></span></header><div id="mw"><canvas id="mapc"></canvas></div></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="city.js"></script>
+<script src="relief.js"></script>
+<script src="trees.js"></script>
+<script src="world.js"></script>
+<script src="models.js"></script>
+<script src="extra.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
