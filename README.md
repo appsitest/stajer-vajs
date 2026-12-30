@@ -1,6 +1,6 @@
 # Štajer Vajs
 
-3D igra odprtega sveta v brskalniku: Slovenska Bistrica z okolico, Lokanja vas, 16 misij in ena velika veselica. Neuradna parodija; osebe in podjetja v igri so izmišljeni.
+3D igra odprtega sveta v brskalniku: Slovenska Bistrica z okolico, Lokanja vas, 22 misij in ena velika veselica. Neuradna parodija; osebe in podjetja v igri so izmišljeni.
 
 ## Igranje
 
@@ -33,6 +33,7 @@ Napredek se shrani v brskalniku vsakega igralca (`localStorage`). Vsak ima zato 
 - `index.html`: stran, meni in prikaz
 - `game.js`: vožnja, promet, policija, misije
 - `extra.js`: živali, prikolica, prizorišče veselice
+- `misije.js`: dodatne misije (izpit, plakati, šranga, derbi, buča, harmonika)
 - `world.js`, `models.js`: gradnja sveta, modeli in zvok
 - `bridges.js`: mostovi, nadvozi, klančine in struge
 - `gfx.js`: listje, trava, odsevi in končna obdelava slike

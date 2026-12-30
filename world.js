@@ -131,7 +131,7 @@ function findPath(ax, az, bx, bz) {
       const o = [[bx, bz]]; if (B.d > .1) o.push([B.x, B.z]);
       for (let k = n; k >= 0; k = came[k]) o.push([nodes[k].x, nodes[k].z]);
       o.reverse(); let len = 0; for (let i = 1; i < o.length; i++) len += hyp(o[i][0] - o[i - 1][0], o[i][1] - o[i - 1][1]);
-      if (o.length > 2) { const [p, q] = o, dx = q[0] - p[0], dz = q[1] - p[1]; if ((ax - p[0]) * dx + (az - p[1]) * dz > 0) o.shift(); }
+      if (o.length > 1) { const [p, q] = o, dx = q[0] - p[0], dz = q[1] - p[1]; if ((ax - p[0]) * dx + (az - p[1]) * dz > 0) o.shift(); }
       return { pts: o, len };
     }
     if (f - hyp(nodes[n].x - G.x, nodes[n].z - G.z) > gs[n] + .01) continue;
