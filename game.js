@@ -4,8 +4,8 @@
 const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer:coarse)').matches;
 World.low = TOUCH;
-const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !TOUCH, powerPreference: 'high-performance' });
-let pixel = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 1.5); renderer.setPixelRatio(pixel);
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
+const pixel0 = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 1.5); let pixel = pixel0; renderer.setPixelRatio(pixel);
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .96; renderer.shadowMap.enabled = !TOUCH; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .4, 32000);
 Post.init(renderer); buildWorld(scene); phong.envMap = World.env; phong.combine = THREE.MixOperation; phong.reflectivity = .2; World.carMat = phong; buildParty(scene);
@@ -30,10 +30,12 @@ const inp = { k: {}, jx: 0, jy: 0, hand: false, sprint: false };
 const stand = (o, x = o.x, z = o.z) => o.gy = HY(x, z, o.gy === undefined ? undefined : o.gy + .25); // višina, na kateri kdo stoji (most ali tla pod njim)
 function spawnCar(type, x, z, h, driver, color) {
   const c = { type, t: CARS[type], x, z, h, vx: 0, vz: 0, vf: 0, vl: 0, st: 0, hp: type === 'kombi' ? 130 : 100, driver, m: carMesh(type, color || pick(CARS[type].c)), ko: 0, stuck: 0, spin: 0, fire: -1, rev: 0, thr: 0 };
+  { const r = nearRoad(x, z, 5); if (r && r.d < r.s.r.w / 2 + 2) { Br.road = r.s.r; c.gy = HY(x, z, -1e9); Br.road = null; } } // na mostu se pojavi na mostu, pod njim pa spodaj
   scene.add(c.m); cars.push(c); placeCar(c); return c;
 }
 function placeCar(c, k = 1) { // vozilo leži na terenu: nagib naprej in vstran
-  const f1 = Math.sin(c.h), f2 = Math.cos(c.h), a = c.t.wb, w = c.t.w / 2, g0 = c.gy, hf = HY(c.x + f1 * a, c.z + f2 * a, g0), hb = HY(c.x - f1 * a, c.z - f2 * a, g0), hl = HY(c.x + f2 * w, c.z - f1 * w, g0), hr = HY(c.x - f2 * w, c.z + f1 * w, g0), m = c.m; c.gy = (hf + hb + hl + hr) / 4;
+  const f1 = Math.sin(c.h), f2 = Math.cos(c.h), a = c.t.wb, w = c.t.w / 2, g0 = c.gy, m = c.m; let hf = HY(c.x + f1 * a, c.z + f2 * a, g0), hb = HY(c.x - f1 * a, c.z - f2 * a, g0), hl = HY(c.x + f2 * w, c.z - f1 * w, g0), hr = HY(c.x - f2 * w, c.z + f1 * w, g0);
+  if (g0 !== undefined) { const M = g0 + .8; hf = Math.min(hf, M); hb = Math.min(hb, M); hl = Math.min(hl, M); hr = Math.min(hr, M); } /* kolo se na steno ne povzpne v enem skoku */ c.gy = (hf + hb + hl + hr) / 4;
   c.slope = (hf - hb) / (2 * a); m.rotation.order = 'YXZ'; m.position.set(c.x, (hf + hb + hl + hr) / 4, c.z); m.rotation.set(m.rotation.x + (-Math.atan(c.slope) - m.rotation.x) * k, c.h, m.rotation.z + (Math.atan((hl - hr) / (2 * w)) - m.rotation.z) * k);
 }
 function dropCar(c) { scene.remove(c.m); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); if (c.spot) c.spot.car = null; }
@@ -45,15 +47,17 @@ function physCar(c, thr, steer, hand, dt, solid) {
   c.st += (steer - c.st) * Math.min(1, dt * 7);
   const yaw = c.st * 2.5 * clamp(vf / 7, -1, 1) / (1 + Math.abs(vf) / t.max * 1.25) * (hand ? 1.4 : 1); c.h += yaw * dt;
   vl *= Math.exp(-(hand ? 1.5 : t.grip * (soft ? .6 : 1)) * dt); c.vf = vf; c.vl = vl; c.thr = thr;
-  const f1 = Math.sin(c.h), f2 = Math.cos(c.h); c.vx = f1 * vf - f2 * vl; c.vz = f2 * vf + f1 * vl; c.x += c.vx * dt; c.z += c.vz * dt;
+  const f1 = Math.sin(c.h), f2 = Math.cos(c.h), x0 = c.x, z0 = c.z, g0 = c.gy; c.vx = f1 * vf - f2 * vl; c.vz = f2 * vf + f1 * vl; c.x += c.vx * dt; c.z += c.vz * dt;
+  if (solid && g0 !== undefined) { const o = vf < 0 ? -1 : 1, a = t.wb * o, W = (x, z) => Br.wall(x + f1 * a, z + f2 * a, g0) || Br.wall(x, z, g0); if (W(c.x, c.z) && !W(x0, z0)) { c.x = x0; c.z = z0; const v = hyp(c.vx, c.vz); c.vx *= -.25; c.vz *= -.25; c.vf *= -.25; if (v > 2) bump(c, v); } } // čelno v opornik ali podporni zid
   if (solid) for (const o of [1, -1]) {
     const q = hitB(c.x + Math.sin(c.h) * o * t.len * .3, c.z + Math.cos(c.h) * o * t.len * .3, t.w * .55); if (!q) continue;
     const l = hyp(q[0], q[1]) || 1, nx = q[0] / l, nz = q[1] / l, vn = c.vx * nx + c.vz * nz; c.x += q[0]; c.z += q[1];
     const lat = -q[0] * Math.cos(c.h) + q[1] * Math.sin(c.h); c.h -= clamp(lat, -.3, .3) * .35 * o;
     if (vn < 0) { c.vx -= nx * vn * 1.3; c.vz -= nz * vn * 1.3; bump(c, -vn); }
   }
-  if (solid) { const v = Br.rail(c, t.w * .5); if (v > 2) { bump(c, v * .7); const q = Br.over(c.x, c.z, 1.2); if (q) { const e = Math.atan2(q.d.ux, q.d.uz); let k = angDiff(e, c.h); if (Math.abs(k) > 1.57) k = angDiff(e + Math.PI, c.h); c.h += k * .25; } } }
-  c.spin += vf * dt / t.wr; const m = c.m; placeCar(c, Math.min(1, dt * 14)); for (const w of m.fw) { w.rotation.y = c.st * .5; w.rotation.x = c.spin; }
+  if (solid) { const v = Br.rail(c, t.w * .5); if (v > 1) { if (v > 2) bump(c, v * .7); let k = angDiff(c.rh, c.h); if (Math.abs(k) > 1.57) k = angDiff(c.rh + Math.PI, c.h); c.h += k * .25; } }
+  c.spin += vf * dt / t.wr; const m = c.m; placeCar(c, Math.min(1, dt * 14));
+  if (g0 !== undefined) { const fall = g0 - c.gy; if (fall > .22 + Math.abs(vf) * dt * .45) { c.vy = (c.vy || 0) + 15 * dt; c.gy = Math.max(c.gy, g0 - c.vy * dt - .05); m.position.y = c.gy; } else { if (c.vy > 5) { Snd.fx('hit', .5); if (c === P.car) cam3.shake = .3; } c.vy = 0; } } // vozilo pada postopoma, zato ga reža pod kolesom ne pogoltne for (const w of m.fw) { w.rotation.y = c.st * .5; w.rotation.x = c.spin; }
   m.tilt.rotation.z += (clamp(yaw * vf * .005, -.09, .09) - m.tilt.rotation.z) * Math.min(1, dt * 8); m.tilt.rotation.x += ((thr > 0 ? -.018 : thr < 0 && vf > 2 ? .035 : 0) - m.tilt.rotation.x) * Math.min(1, dt * 6);
 }
 function bump(c, v) { if (v < 3.5) return; if (c === P.car && mis && mis.bump) mis.bump(v); if (c.t.tow) return; hurtCar(c, (v - 3.5) * (c === P.car ? .45 : .95) / Math.sqrt(c.t.m)); const d = hyp(c.x - P.x, c.z - P.z); if (d < 60) Snd.fx('hit', clamp(v / 14, .2, 1) * (1 - d / 60)); if (c === P.car) { cam3.shake = Math.min(.5, v * .025); if (v > 13) hurtP((v - 13) * 1.1); } for (let i = 0; i < Math.min(6, v / 2); i++) puff(c.x + Math.sin(c.h) * 2, .7, c.z + Math.cos(c.h) * 2, '#ffc76a', .09, .4, 5); }
@@ -235,7 +239,7 @@ function updPlayer(dt) {
     P.x = c.x; P.z = c.z; P.h = c.h; P.gy = c.gy; P.y = 0; P.sp = Math.abs(c.vf); return;
   }
   const l = Math.min(1, hyp(ix, iy)), run = k.ShiftLeft || k.ShiftRight || inp.sprint || (TOUCH && l > .9); let want = l * (run ? 7.3 : 4); if (l > .1) { const y = cam3.yaw, f1 = Math.sin(y), f2 = Math.cos(y), dx = f1 * iy - f2 * ix, dz = f2 * iy + f1 * ix; P.h += angDiff(Math.atan2(dx, dz), P.h) * Math.min(1, dt * 11); } P.sp += (want - P.sp) * Math.min(1, dt * 9); P.x += Math.sin(P.h) * P.sp * dt; P.z += Math.cos(P.h) * P.sp * dt;
-  if (hand && P.y === 0 && !P.dead) P.vy = 5.4; P.vy -= 15 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = 0; if (P.y < .85 && P.gy !== undefined) Br.rail(P, .3); { const g0 = P.gy; stand(P, P.x, P.z); if (g0 !== undefined && P.gy < g0 - .5 && hyp(P.x - (P.lx || 0), P.z - (P.lz || 0)) < 2) P.y += g0 - P.gy; P.lx = P.x; P.lz = P.z; }
+  if (hand && P.y === 0 && !P.dead) P.vy = 5.4; P.vy -= 15 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = 0; if (P.lx !== undefined && Br.wall(P.x, P.z, P.gy) && !Br.wall(P.lx, P.lz, P.gy)) { P.x = P.lx; P.z = P.lz; P.sp = 0; } if (P.y < .85 && P.gy !== undefined) Br.rail(P, .3); else P.sx = undefined; { const g0 = P.gy; stand(P, P.x, P.z); if (g0 !== undefined && P.gy < g0 - .5 && hyp(P.x - (P.lx || 0), P.z - (P.lz || 0)) < 2) P.y += g0 - P.gy; P.lx = P.x; P.lz = P.z; }
   let q = hitB(P.x, P.z, .4); if (q) { P.x += q[0]; P.z += q[1]; } P.x = clamp(P.x, MX0 + 8, MX1 - 8); P.z = clamp(P.z, MZ0 + 8, MZ1 - 8);
   for (const c of cars) { const dx = P.x - c.x, dz = P.z - c.z; if (dx * dx + dz * dz > 12 || !Br.level(P, c)) continue; const a = dx * Math.sin(c.h) + dz * Math.cos(c.h), b = -dx * Math.cos(c.h) + dz * Math.sin(c.h), ha = c.t.len / 2 + .35, hb = c.t.w / 2 + .35; if (Math.abs(a) < ha && Math.abs(b) < hb && P.y < 1.1) { const v = hyp(c.vx, c.vz); if (v > 5 && !(P.inv > 0)) { hurtP(v * 1.7); P.inv = .8; P.vy = 3; Snd.fx('hit'); } let ox = 0, oz = 0; if (hb - Math.abs(b) < ha - Math.abs(a)) { const s = Math.sign(b) * (hb - Math.abs(b)); ox = -Math.cos(c.h) * s; oz = Math.sin(c.h) * s; } else { const s = Math.sign(a) * (ha - Math.abs(a)); ox = Math.sin(c.h) * s; oz = Math.cos(c.h) * s; } P.x += ox; P.z += oz; } }
   P.ph += P.sp * dt * 2.3; P.swing = Math.max(0, (P.swing || 0) - dt); hero.swing = P.swing > 0 || P.weapon === 1; animHuman(hero, P.ph, clamp(P.sp / 7, 0, 1), dt); if (P.sp < .3 && !P.dead) hero.body.position.y = Math.sin(clock * 2) * .006;
@@ -427,11 +431,17 @@ function tick(dt) {
   updParts(dt); updSky(); poolMat.opacity = World.night * .5; updCam(dt); Snd.update(P.car, P.car ? Math.abs(P.car.thr) : 0, Math.max(0, siren), P.car && Math.abs(P.car.vl) > 4 ? clamp(Math.abs(P.car.vl) / 12, 0, 1) : 0, state === 'play' && !P.dead);
 }
 const updSky = () => updateSky(scene, state === 'menu' ? MENU.x : P.x, state === 'menu' ? MENU.z : P.z);
-function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); Post.size(); cam.aspect = w / h; cam.updateProjectionMatrix(); if (state === 'map') bigMap(); } addEventListener('resize', size);
-let last = 0, slow = 0, frames = 0;
-let shF = false; renderer.shadowMap.autoUpdate = false;
-function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = Math.min(.05, Math.max(.001, raw)); if (state === 'pause' || state === 'map') { Snd.update(null, 0, 0, 0, false); return; } tick(dt); renderer.shadowMap.needsUpdate = !(shF = !shF) || raw > .03; Post.render(scene, cam);
-  if (state === 'play' && raw < .5) { frames++; if (raw > .03) slow++; if (frames > 120) { if (slow > 70) { if (Post.on && pixel <= 1) { Post.q = 0; Post.size(); } else if (pixel > .8) { pixel = Math.max(.75, pixel * .75); renderer.setPixelRatio(pixel); size(); } else if (World.sun.castShadow) World.sun.castShadow = false; } frames = slow = 0; } } }
+function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); Post.size(); cam.aspect = w / h; cam.updateProjectionMatrix(); if (state === 'map') bigMap(); } addEventListener('resize', () => Qual.set(Qual.l));
+let last = 0;
+/* samodejna kakovost: meri čase med slikami in sproti izbere ostrino in vidno razdaljo, da vožnja teče gladko */
+const Qual = { l: 0, n: 0, late: 0, sum: 0, bad: 0, good: 0, lock: 0, from: null, L: TOUCH ? [[1, 1, 2], [.85, .85, 2], [.72, .7, 2], [.6, .6, 2]] : [[1, 1, 2], [.86, 1, 2], [.74, .85, 2], [.64, .7, 3], [.55, .6, 3], [.48, .5, 0]],
+  set(l) { l = clamp(l, 0, this.L.length - 1); this.l = l; const [p, far, sh] = this.L[l]; pixel = Math.max(.45, Math.min(pixel0, Math.sqrt((TOUCH ? 1.3e6 : 2.1e6) / (innerWidth * innerHeight || 1))) * p); World.vf = far; Det.far = far; this.sh = sh; if (!TOUCH) World.sun.castShadow = sh > 0; renderer.setPixelRatio(pixel); size(); try { localStorage.setItem('stajer-vajs-q', l); } catch (e) { } },
+  frame(raw) { if (raw > .25) { this.n = this.late = this.sum = 0; return; } this.n++; this.sum += raw; if (raw > .0205) this.late++; if (this.n < 50) return; const avg = this.sum / this.n, late = this.late / this.n; this.n = this.late = this.sum = 0; this.lock -= avg * 50;
+    if (this.from && --this.from.w <= 0) { const f = this.from; this.from = null; if (avg > f.avg * .94 && f.l < this.l - 1) { this.set(f.l); this.lock = 60; return; } if (this.up && late > .3) { this.up = 0; this.set(this.l + 1); this.lock = 90; return; } this.up = 0; } // če nižja kakovost nič ne pomaga, jo vrnemo
+    if (late > .3) { this.good = 0; if (++this.bad > 1 && this.lock <= 0 || this.up) { this.bad = 0; if (this.up) { this.up = 0; this.from = null; this.set(this.l + 1); this.lock = 90; } else if (this.l < this.L.length - 1) { if (!this.from) this.from = { l: this.l, avg, w: 5 }; this.set(this.l + (avg > .03 ? 2 : 1)); } } }
+    else { this.bad = 0; if (late < .06 && this.l > 0 && this.lock <= 0) { if (++this.good > 14) { this.good = 0; this.up = 1; this.from = { l: this.l, avg: 1, w: 4 }; this.set(this.l - 1); } } } } };
+let shF = 0; renderer.shadowMap.autoUpdate = false;
+function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = Math.min(.05, Math.max(.001, raw)); if (state === 'pause' || state === 'map') { Snd.update(null, 0, 0, 0, false); return; } tick(dt); shF = (shF + 1) % (Qual.sh || 2); renderer.shadowMap.needsUpdate = !shF; Post.render(scene, cam); Qual.frame(raw); }
 
 /* ---------- vnos ---------- */
 addEventListener('keydown', e => {
@@ -466,4 +476,4 @@ const MENU = { x: HOME.x, z: HOME.z, h: HOME.h }, menuStuff = [];
 { MENU.h += Math.PI; const at = (o, f, r, ry) => { const X = MENU.x + Math.sin(MENU.h) * f - Math.cos(MENU.h) * r, Z = MENU.z + Math.cos(MENU.h) * f + Math.sin(MENU.h) * r; o.position.set(X, HY(X, Z), Z); o.rotation.y = MENU.h + ry; scene.add(o); menuStuff.push(o); return o; }; at(carMesh('sport', '#ffb21f'), -1.6, 0, .55); const a = at(humanMesh(HEROES.janez), 1.3, -.75, .15), b = at(humanMesh(HEROES.lojzka), 1.45, .3, .2); a.arms[1].rotation.x = -.7; a.arms[1].rotation.z = -.2; const s = sausageMesh(); s.position.set(0, -.62, 0); s.rotation.x = -.4; a.arms[1].add(s); b.arms[1].rotation.x = -1.2; b.arms[0].rotation.z = .16; a.arms[0].rotation.z = .16; const l = launcherMesh(); l.position.set(0, -.55, .1); l.rotation.x = Math.PI / 2 - .5; b.arms[1].add(l); }
 document.querySelector(`[data-hero=${save.char}]`).setAttribute('aria-pressed', true); if (save.done.length || save.buce.length) $('play').textContent = 'Nadaljuj';
 if (document.fonts && document.fonts.load) document.fonts.load('40px Bungee', 'ŠČŽ').then(() => signs.forEach(f => f()), () => { });
-refreshNext(); size(); show('menu'); $('load').hidden = true; requestAnimationFrame(loop);
+refreshNext(); { let q = 0; try { q = +localStorage.getItem('stajer-vajs-q') || 0; } catch (e) { } Qual.set(q); } show('menu'); $('load').hidden = true; requestAnimationFrame(loop);
