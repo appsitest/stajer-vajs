@@ -34,6 +34,7 @@ a{color:var(--gold)}
 #hp{height:100%;background:#8fd16a}
 #tr{position:absolute;right:20px;top:16px;text-align:right}
 #money{font:400 30px/1 Bungee,"Arial Black",sans-serif;color:#b8e88c}
+#hide{height:5px;width:120px;margin:3px 0 3px auto;border-radius:3px;background:rgba(18,51,42,.6);overflow:hidden}#hide[hidden]{display:none}#hide i{display:block;height:100%;width:100%;background:#8fc4ff}.touch #hide{width:84px;height:4px}
 #stars{font-size:28px;line-height:1.1;letter-spacing:2px}#stars i{font-style:normal;color:rgba(255,248,234,.28)}#stars i.on{color:var(--gold)}#stars.dim i.on{color:#8fc4ff}
 #info{font-weight:700;font-size:18px}
 #ob{position:absolute;left:20px;top:16px;max-width:min(560px,46vw);padding:12px 18px;border-radius:8px;background:rgba(18,51,42,.78);font-weight:700;font-size:28px;line-height:1.2;transform-origin:0 0}
@@ -83,7 +84,7 @@ a{color:var(--gold)}
 <div id="hud" hidden>
   <div id="hurt"></div><div id="flash"></div>
   <div id="ob"><div id="obj"></div><div id="timer"></div></div>
-  <div id="tr"><div id="money"></div><div id="stars" role="img"></div><div id="info"><span id="weap"></span> · <span id="time"></span></div></div>
+  <div id="tr"><div id="money"></div><div id="stars" role="img"></div><div id="hide" hidden><i id="hideb"></i></div><div id="info"><span id="weap"></span> · <span id="time"></span></div></div>
   <div id="bars"><div id="hp"></div></div>
   <canvas id="radar" width="260" height="260" aria-label="Radar"></canvas>
   <div id="carbox" hidden><span id="spd">0</span> km/h<div id="cw"><div id="chp"></div></div><button id="radio"></button></div>
@@ -121,15 +122,16 @@ a{color:var(--gold)}
 </div></section>
 <section id="mapo" class="sheet" hidden><header><p>Klikni cesto za cilj, vleci za premik. Zemljevid © avtorji <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p><span class="zoom"><button id="zout" aria-label="Pomanjšaj">−</button> <button id="zin" aria-label="Povečaj">+</button> <button id="closemap">Zapri</button></span></header><div id="mw"><canvas id="mapc"></canvas></div></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="city.js?v=18"></script>
-<script src="relief.js?v=18"></script>
-<script src="trees.js?v=18"></script>
-<script src="world.js?v=18"></script>
-<script src="gfx.js?v=18"></script>
-<script src="bridges.js?v=18"></script>
-<script src="models.js?v=18"></script>
-<script src="extra.js?v=18"></script>
-<script src="misije.js?v=18"></script>
-<script src="game.js?v=18"></script>
+<script src="city.js?v=20"></script>
+<script src="relief.js?v=20"></script>
+<script src="trees.js?v=20"></script>
+<script src="world.js?v=20"></script>
+<script src="gfx.js?v=20"></script>
+<script src="bridges.js?v=20"></script>
+<script src="podrobnosti.js?v=20"></script>
+<script src="models.js?v=20"></script>
+<script src="extra.js?v=20"></script>
+<script src="misije.js?v=20"></script>
+<script src="game.js?v=20"></script>
 </body>
 </html>

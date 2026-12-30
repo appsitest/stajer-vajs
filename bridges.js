@@ -21,11 +21,10 @@ const Br = (() => {
   const rivers = [], wx = [];
   for (const l of lines) if (l.k === 0) for (let i = 1; i < l.p.length; i++) rivers.push({ a: { x: l.p[i - 1][0], z: l.p[i - 1][1] }, b: { x: l.p[i][0], z: l.p[i][1] }, hw: 3.2, bank: 3.6, dep: 2.3 });
   const bridges = roads.filter(r => r.fl & 4 && chain.has(r));
-  for (const r of bridges) for (const s of chain.get(r)) for (const l of lines) if (l.k === 1) for (let i = 1; i < l.p.length; i++) {
-    const c = cross(nodes[s.a], nodes[s.b], { x: l.p[i - 1][0], z: l.p[i - 1][1] }, { x: l.p[i][0], z: l.p[i][1] }); if (!c) continue;
-    const a = nodes[s.a], b = nodes[s.b], X = lerp(a.x, b.x, c[0]), Z = lerp(a.z, b.z, c[0]); wx.push([X, Z]);
-    for (let j = 1; j < l.p.length; j++) { const A = { x: l.p[j - 1][0], z: l.p[j - 1][1] }, B = { x: l.p[j][0], z: l.p[j][1] }; if (Math.min(hyp(A.x - X, A.z - Z), hyp(B.x - X, B.z - Z)) < 60 + hyp(B.x - A.x, B.z - A.z)) rivers.push({ a: A, b: B, hw: .85, bank: 1.9, dep: 1.5, X, Z }); }
-  }
+  const few = matchMedia('(pointer:coarse)').matches; // na telefonu dobijo pravo strugo samo potoki blizu cest
+  for (const l of lines) if (l.k === 1) for (let i = 1; i < l.p.length; i++) { const a = { x: l.p[i - 1][0], z: l.p[i - 1][1] }, b = { x: l.p[i][0], z: l.p[i][1] }; if (few) { const q = nearRoad((a.x + b.x) / 2, (a.z + b.z) / 2, 4, 3); if (!q || q.d > 60 + hyp(b.x - a.x, b.z - a.z) / 2) continue; } rivers.push({ a, b, hw: .9, bank: 1.7, dep: 1.35, st: 1 });
+    const cs = new Set(); for (let u = Math.floor(Math.min(a.x, b.x) / CELL); u <= Math.floor(Math.max(a.x, b.x) / CELL); u++) for (let v = Math.floor(Math.min(a.z, b.z) / CELL); v <= Math.floor(Math.max(a.z, b.z) / CELL); v++) for (const s of segGrid.get(key(u + 99, v + 99)) || []) cs.add(s);
+    for (const s of cs) { if (s.r.cls > 5 || s.r.fl & 12) continue; const A = nodes[s.a], B = nodes[s.b]; if (Math.max(A.x, B.x) < Math.min(a.x, b.x) || Math.min(A.x, B.x) > Math.max(a.x, b.x) || Math.max(A.z, B.z) < Math.min(a.z, b.z) || Math.min(A.z, B.z) > Math.max(a.z, b.z)) continue; const c = cross(a, b, A, B); if (!c) continue; const L = hyp(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, sn = Math.abs(ux * (B.z - A.z) - uz * (B.x - A.x)) / (s.len || 1); if (sn < .35) continue; for (const o of [1, -1]) { const e = (s.r.w / 2 + 1.75) / sn * o; wx.push([lerp(a.x, b.x, c[0]) + ux * e, lerp(a.z, b.z, c[0]) + uz * e, Math.atan2(ux * o, uz * o)]); } } }
   for (const g of dug) { // izkop do nivoja spodnje ceste; višino vzamemo pred nasipom in za njim
     const P = chain.get(g.r).flatMap((s, i) => i ? [nodes[s.b]] : [nodes[s.a], nodes[s.b]]), L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + hyp(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z)); const k = chain.get(g.r).indexOf(g.s), m = L[k] + hyp(g.x - P[k].x, g.z - P[k].z), end = L[L.length - 1];
     const at = v => { v = clamp(v, 0, end); let i = 1; while (i < P.length - 1 && L[i] < v) i++; const t = (v - L[i - 1]) / (L[i] - L[i - 1] || 1); return { x: lerp(P[i - 1].x, P[i].x, t), z: lerp(P[i - 1].z, P[i].z, t) }; };
@@ -90,13 +89,14 @@ const Br = (() => {
   // ograja: na mostu ne moreš čez rob
   api.rail = (c, r) => { const q = api.over(c.x, c.z, 1.2); if (!q || c.gy === undefined || Math.abs(c.gy - q.y) > 1.3) return 0; const a = q.d.nr ? 1e9 : q.d.hr - .12 - r, b = q.d.nl ? -1e9 : -q.d.hl + .12 + r, o = q.o > a ? Math.min(0, a - q.o) : q.o < b ? Math.max(0, b - q.o) : 0; if (!o) return 0; const nx = -q.d.uz, nz = q.d.ux; c.x += nx * o; c.z += nz * o; if (c.vx !== undefined) { const v = c.vx * nx + c.vz * nz; if (v * o < 0) { c.vx -= nx * v * 1.25; c.vz -= nz * v * 1.25; return Math.abs(v); } } return .01; };
   const wg = new Map(); for (const w of rivers) { const n = Math.ceil(hyp(w.b.x - w.a.x, w.b.z - w.a.z) / 12); for (let i = 0; i <= n; i++) { const k = dk(lerp(w.a.x, w.b.x, i / (n || 1)), lerp(w.a.z, w.b.z, i / (n || 1))); for (const o of [0, 1, -1, 8192, -8192]) { if (!wg.has(k + o)) wg.set(k + o, new Set()); wg.get(k + o).add(w); } } }
-  api.wet = (x, z, m = 0) => { const l = wg.get(dk(x, z)); if (l) for (const w of l) if (w.X === undefined && !w.cut && near(x, z, w.a, w.b)[0] < w.hw + m && ground(x, z) < RW(x, z) - .8) return true; return false; };
+  api.wet = (x, z, m = 0) => { const l = wg.get(dk(x, z)); if (l) for (const w of l) if (!w.cut && near(x, z, w.a, w.b)[0] < w.hw + m && ground(x, z) < RW(x, z) - .75) return true; return false; };
   for (let i = traffic.length - 1; i >= 0; i--) if (traffic[i].r.fl & 4) traffic.splice(i, 1);
   api.level = (a, b) => a.gy === undefined || b.gy === undefined || Math.abs(a.gy - b.gy) < 2.6;
 
   /* ---------- izris ---------- */
 
-  for (const d of D) if (d.span && d.r.cls <= 5) for (const [o, k] of [[d.hr + .2, 'nr'], [-d.hl - .2, 'nl']]) { const x = d.ax + d.ux * d.len / 2 - d.uz * o, z = d.az + d.uz * d.len / 2 + d.ux * o; if (roadHit2(d.r, x, z, 0, (d.ay + d.by) / 2)) d[k] = 1; } // kjer se deka nadaljuje v sosednji pas, ograje ni
+  for (const d of D) if (d.span && d.r.cls <= 5) for (const [o, k] of [[d.hr + .2, 'nr'], [-d.hl - .2, 'nl']]) { const x = d.ax + d.ux * d.len / 2 - d.uz * o, z = d.az + d.uz * d.len / 2 + d.ux * o; if (roadHit2(d.r, x, z, 0, (d.ay + d.by) / 2)) d[k] = 1; }
+  for (const d of D) if (d.span && d.r.cls > 5) for (const [o, k] of [[d.hr, 'nr'], [-d.hl, 'nl']]) { const x = d.ax + d.ux * d.len / 2 - d.uz * o, z = d.az + d.uz * d.len / 2 + d.ux * o; if (roadHit2(d.r, x, z, 1.7, (d.ay + d.by) / 2)) d[k] = 1; } // brv tik ob cestnem mostu na tej strani nima svoje ograje // kjer se deka nadaljuje v sosednji pas, ograje ni
   api.up = (x, z, m = 0) => { const l = DG.get(dk(x, z)); if (!l) return 0; if (api.over(x, z, .5)) return 1; for (const d of l) if (!d.span) { const px = x - d.ax, pz = z - d.az, s = px * d.ux + pz * d.uz, o = -px * d.uz + pz * d.ux; if (s > -2 - m && s < d.len + 2 + m && o < d.hr + 2 && o > -d.hl - 2) return 1; } return 0; }; // ali je cesta tu na nasipu ali mostu
   api.build = (chunk, K) => {
     const E = new Geo(), ug = q => [q[0] * .33, (q[2] + q[1]) * .33], gq = (a, b, c, d, nx, ny, nz, k, k2) => { E.tri(a, b, c, nx, ny, nz, k, ug(a), ug(b), ug(c), [k, k, k2]); E.tri(a, c, d, nx, ny, nz, k, ug(a), ug(c), ug(d), [k, k2, k2]); };
@@ -113,16 +113,24 @@ const Br = (() => {
         continue; }
       // razpon: plošča, robna venca, ograja, stebri
       const L = d.len, tot = chain.get(d.r) ? cum(d.r).L : L, foot = d.r.cls > 5, T = foot ? .28 : clamp(tot / 30, .5, 1.1), w = d.hl + d.hr, om = (d.hr - d.hl) / 2, pitch = -Math.atan2(d.by - d.ay, L), ym = (d.ay + d.by) / 2, c = P(d, L / 2, om), hw = d.r.cls < 2;
-      g.add(box(w, T, L + .5), foot ? wood : con, MP(c[0], ym - T / 2 - .03, c[1], pitch, ry)); if (T > .7) g.add(box(w * .55, .35, L + .3), con2, MP(c[0], ym - T - .15, c[1], pitch, ry));
+      g.add(box(w, T, L + .5), foot ? wood : con, MP(c[0], ym - T / 2 - .03, c[1], pitch, ry)); if (!foot && tot > 9) { const nb = Math.max(2, Math.round(w / 2.6)), hb = clamp(tot / 34, .3, .8); for (let i = 0; i < nb; i++) { const q = P(d, L / 2, om - w / 2 + (i + .5) * w / nb); g.add(box(.5, hb, L + .3), con2, MP(q[0], ym - T - hb / 2 - .02, q[1], pitch, ry)); } } // vzdolžni nosilci
+      if (!foot) for (const [o, no] of [[d.hr, d.nr], [-d.hl, d.nl]]) { const sg = Math.sign(o), wd = Math.abs(o) - d.r.w / 2 - .12; if (no || wd < .4) continue; const q = P(d, L / 2, o - sg * (wd / 2 + .02)); g.add(box(wd, .1, L + .4), con, MP(q[0], ym + LIFT + .03, q[1], pitch, ry)); } // hodnik ob vozišču
       for (const o of [d.hr, -d.hl]) { if (o > 0 ? d.nr : d.nl) continue; const sg = Math.sign(o), q = (h, s) => P(d, s, o - sg * h);
         if (!foot) { const m = q(.05, L / 2); g.add(box(.42, .42, L + .5), con, MP(m[0], ym + .02, m[1], pitch, ry)); }
         const kc = foot ? wood : hw ? steel : d.r.cls === 2 ? col('#3f5f78') : green, H = hw ? 1.1 : 1.05, n = Math.max(1, Math.round(L / (foot ? 1.6 : 2))); for (let i = 0; i <= n; i++) { const s = L * i / n, m = q(.05, s); g.add(box(.09, H, .09), kc, M4(m[0], yy(d, s) + H / 2 + .1, m[1], 0, ry)); }
         for (const h of hw ? [.55, .8, 1.15] : [.42, .78, 1.13]) { const m = q(.05, L / 2); g.add(box(h > 1 ? .13 : .05, h > 1 ? .09 : .05, L), kc, MP(m[0], ym + h, m[1], pitch, ry)); }
         if (!foot && !hw && L < 45 && !K.low) { const k = Math.round(L / .28); for (let i = 1; i < k; i++) { const s = L * i / k, m = q(.05, s); g.add(box(.025, .75, .025), kc, M4(m[0], yy(d, s) + .76, m[1], 0, ry)); } } }
       }
+    for (const [x, z, a] of wx) { // čelni zidovi prepustov
+      if (roadHit(x, z, .2, 5) || hitB(x, z, .5) || RW(x, z) - ground(x + Math.sin(a) * 1.2, z + Math.cos(a) * 1.2) < .7) continue; const g = chunk(x, z).g, y = RW(x, z), f = .19; g.add(box(3.8, 1.7, .36), con, M4(x, y - .75, z, 0, a)); g.add(box(4, .16, .5), con2, M4(x, y + .14, z, 0, a));
+      g.add(new THREE.CylinderGeometry(.62, .62, .1, 14), con2, M4(x + Math.sin(a) * f, y - .82, z + Math.cos(a) * f, Math.PI / 2, 0, -a)); g.add(new THREE.CylinderGeometry(.5, .5, .12, 14), col('#15191a'), M4(x + Math.sin(a) * f, y - .82, z + Math.cos(a) * f, Math.PI / 2, 0, -a)); }
     // opore na koncih mostov, kjer ni nasipa, in stebri
     for (const r of bridges) { const { c, o, L } = cum(r), foot = r.cls > 5, sp = s => { let i = 0; while (i < c.length - 1 && s > o[i + 1]) i++; const a = nodes[c[i].a], b = nodes[c[i].b], t = clamp((s - o[i]) / c[i].len, 0, 1); return [lerp(a.x, b.x, t), lerp(a.z, b.z, t), lerp(Y[c[i].a], Y[c[i].b], t), Math.atan2(b.x - a.x, b.z - a.z)]; }, w = foot ? r.w + .6 : r.w + 2;
-      for (const s of [.25, L - .25]) { const [x, z, y, h] = sp(s), g = chunk(x, z).g; g.add(box(w, 4, .8), stone, M4(x, y - 2.45, z, 0, h)); }
+      for (const s of [.25, L - .25]) { const [x, z, y, h] = sp(s), g = chunk(x, z).g; g.add(box(w, 4, .8), stone, M4(x, y - 2.45, z, 0, h));
+        const f = s < 1 ? -1 : 1; for (const e of [-1, 1]) { // krilni zidovi in stebrički na koncu ograje
+          const X = (a, b) => [x + Math.sin(h) * f * a - Math.cos(h) * e * b, z + Math.cos(h) * f * a + Math.sin(h) * e * b]; if (foot) continue; const p = X(1.7, w / 2 + .55); if (roadHit2(r, p[0], p[1], .2)) continue; const gy = ground(p[0], p[1]); if (y - gy < 5) g.add(box(.35, 2.6, 3.4), stone, M4(p[0], y - 1.42, p[1], 0, h - e * f * .3)); const k = X(-.1, w / 2 + .1); if (!roadHit2(r, k[0], k[1], .1)) { g.add(box(.46, 1.35, .46), con, M4(k[0], y + .68, k[1], 0, h)); g.add(box(.58, .12, .58), con2, M4(k[0], y + 1.4, k[1], 0, h)); }
+          if (!api.wet(x, z, 6)) continue; for (let i = 0; i < (K.low ? 5 : 12); i++) { const v = X(((i * 37) % 11) * .42 - 2.2, w / 2 + 1.1 + ((i * 53) % 13) * .3), q = .22 + ((i * 29) % 7) * .055; if (roadHit(v[0], v[1], .4, 5)) continue; g.add(new THREE.IcosahedronGeometry(q, 0), i % 3 ? con2 : stone, M4(v[0], ground(v[0], v[1]) + q * .3, v[1], i, i * 2)); } }
+      }
       const T = foot ? .3 : clamp(L / 30, .5, 1.1), n = Math.max(1, Math.round(L / (L > 70 ? 24 : 19))); for (let i = 1; i < n; i++) { let s0 = null; for (const e of [0, 2, -2, 4, -4, 6, -6, 8, -8]) { const [x, z] = sp(L * i / n + e); if (!segs.some(q => q.r !== r && !(q.r.fl & 4) && q.r.cls < 9 && Math.abs(nodes[q.a].x - x) < 400 && near(x, z, nodes[q.a], nodes[q.b])[0] < q.r.w / 2 + 1.5) && !api.wet(x, z, .6)) { s0 = L * i / n + e; break; } } if (s0 === null) continue;
         const [x, z, y, h] = sp(s0), b = Math.min(ground(x, z), RW(x, z)) - .6, H = y - T - b, g = chunk(x, z).g; if (H < 1.3) continue; const k = r.w > 7 ? [-r.w * .3, r.w * .3] : [0]; for (const e of k) g.add(new THREE.CylinderGeometry(foot ? .22 : .5, foot ? .22 : .55, H, 10), con, M4(x - Math.cos(h) * e, b + H / 2, z + Math.sin(h) * e)); if (!foot) g.add(box(w * .82, .7, 1.1), con, M4(x, y - T - .3, z, 0, h)); } }
     return E;
