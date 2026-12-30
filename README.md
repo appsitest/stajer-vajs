@@ -34,7 +34,11 @@ Napredek se shrani v brskalniku vsakega igralca (`localStorage`). Vsak ima zato 
 - `game.js`: vožnja, promet, policija, misije
 - `extra.js`: živali, prikolica, prizorišče veselice
 - `world.js`, `models.js`: gradnja sveta, modeli in zvok
+- `bridges.js`: mostovi, nadvozi, klančine in struge
+- `gfx.js`: listje, trava, odsevi in končna obdelava slike
 - `city.js`, `trees.js`, `relief.js`, `tla/`: podatki o mestu
+
+Ob spremembi datotek `.js` v `index.html` povečaj številko `?v=`, da brskalniki ne vzamejo starih iz predpomnilnika.
 
 ## Viri podatkov
 
